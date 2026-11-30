@@ -48,8 +48,7 @@ const DeviceSchema = new Schema(
   { timestamps: true }
 )
 
-// Indexes
-DeviceSchema.index({ deviceId: 1 }, { unique: true })
+// Indexes (deviceId uniqueness comes from the field's `unique: true`)
 DeviceSchema.index({ ownerId: 1 })
 
 export default mongoose.model<DeviceDocument>('Device', DeviceSchema)

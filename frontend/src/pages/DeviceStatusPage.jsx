@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 
-const API = 'http://localhost:5000/api'
+const API = 'http://192.168.0.181:5000/api'
 
 export default function DeviceStatusPage() {
   const [device, setDevice] = useState({

@@ -5,7 +5,6 @@ import {
   TextInput,
   TouchableOpacity,
   Alert,
-  FlatList,
   Keyboard,
   ScrollView,
   StyleSheet,
@@ -183,28 +182,23 @@ export default function ContactsScreen() {
         {contacts.length === 0 ? (
           <Text style={styles.emptyState}>No emergency contacts yet.</Text>
         ) : (
-          <FlatList
-            data={contacts}
-            keyExtractor={(item) => item.id}
-            renderItem={({ item }) => (
-              <View style={styles.contactItem}>
-                <View style={styles.contactInfo}>
-                  <Text style={styles.contactName}>{item.name}</Text>
-                  <Text style={styles.contactMasked}>
-                    {formatMaskedNumber(item.mobileNumber)} ·
-                    <Text style={styles.contactSlot}>{item.slot}</Text>
-                  </Text>
-                </View>
-                <TouchableOpacity
-                  style={styles.contactDeleteBtn}
-                  onPress={() => removeContact(item.slot)}
-                >
-                  <Text style={styles.contactDeleteText}>Delete</Text>
-                </TouchableOpacity>
+          contacts.map((item) => (
+            <View key={item.id} style={styles.contactItem}>
+              <View style={styles.contactInfo}>
+                <Text style={styles.contactName}>{item.name}</Text>
+                <Text style={styles.contactMasked}>
+                  {formatMaskedNumber(item.mobileNumber)} ·
+                  <Text style={styles.contactSlot}>{item.slot}</Text>
+                </Text>
               </View>
-            )}
-            contentContainerStyle={styles.contactFlatList}
-          />
+              <TouchableOpacity
+                style={styles.contactDeleteBtn}
+                onPress={() => removeContact(item.slot)}
+              >
+                <Text style={styles.contactDeleteText}>Delete</Text>
+              </TouchableOpacity>
+            </View>
+          ))
         )}
       </View>
     </ScrollView>
@@ -344,8 +338,5 @@ const styles = StyleSheet.create({
   contactDeleteText: {
     color: '#dc2626',
     fontSize: 12,
-  },
-  contactFlatList: {
-    paddingBottom: 20,
   },
 });

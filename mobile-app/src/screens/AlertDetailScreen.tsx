@@ -62,7 +62,7 @@ export default function AlertDetailScreen() {  const { token } = useAuth();
         const notifRes = await api.get('/notifications');
         const notifData = notifRes.data.data || [];
         const alertNotifications = notifData.filter(
-          (n: any) => n.alertId === alertId
+          (n: any) => n.alertId === alertId && n.channel === 'PUSH'
         ) as NotificationAttempt[];
         setNotifications(alertNotifications);
         setLoading(false);

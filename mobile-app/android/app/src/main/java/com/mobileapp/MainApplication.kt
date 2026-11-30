@@ -1,4 +1,4 @@
-package com.mobileapp
+package com.vasanth1104.mobileapp
 
 import android.app.Application
 import android.content.res.Configuration

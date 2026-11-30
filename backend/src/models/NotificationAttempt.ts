@@ -2,7 +2,7 @@ import mongoose, { Document, Schema } from 'mongoose'
 
 export type NotificationAttemptDocument = Document & {
   ownerId: string
-  alertId: string
+  alertId?: string
   recipientType: 'OWNER' | 'PRIMARY' | 'SECONDARY'
   recipientName?: string
   maskedRecipient: string
@@ -24,7 +24,6 @@ const NotificationAttemptSchema = new Schema(
     },
     alertId: {
       type: String,
-      required: true,
     },
     recipientType: {
       type: String,

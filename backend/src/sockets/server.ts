@@ -1,5 +1,6 @@
 import { Server } from 'socket.io'
 import http from 'http'
+import { getCorsOrigins } from '../config/cors'
 
 let io: any = null
 let httpServer: any = null
@@ -7,7 +8,7 @@ let httpServer: any = null
 export function initializeSocketServer(server: http.Server) {
   io = new Server(server, {
     cors: {
-      origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+      origin: getCorsOrigins(),
       methods: ['GET', 'POST'],
     },
   })

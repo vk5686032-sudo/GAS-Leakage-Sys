@@ -36,7 +36,7 @@ export default function NotificationsScreen() {
         // API path: GET /api/notifications?limit=50
         const res = await api.get('/notifications?limit=50');
         const data = res.data.data || [];
-        setNotifications(data as NotificationAttempt[]);
+        setNotifications(data.filter((item: NotificationAttempt) => item.channel === 'PUSH'));
         setLoading(false);
       } catch (err: any) {
         console.error('Failed to load notifications', err);

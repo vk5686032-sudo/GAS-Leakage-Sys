@@ -1,13 +1,17 @@
 import { useState, useEffect } from 'react'
 
-const API = 'http://localhost:5000/api'
+const API = 'http://192.168.0.181:5000/api'
 
 export default function AlertHistoryPage() {
   const [alerts, setAlerts] = useState([])
+  const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
+  const [sendingTarget, setSendingTarget] = useState(null)
+  const [alertFeedback, setAlertFeedback] = useState(null)
 
   useEffect(() => {
     loadAlerts()
+    loadContacts()
   }, [])
 
   const loadAlerts = async () => {
@@ -17,8 +21,54 @@ export default function AlertHistoryPage() {
       setAlerts(json.data || [])
     } catch (error) {
       console.error('Failed to load alerts', error)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
+  }
+
+  const loadContacts = async () => {
+    try {
+      const res = await fetch(`${API}/contacts`)
+      const json = await res.json()
+      if (!res.ok) throw new Error(json.error?.message || 'Failed to load emergency contacts.')
+      setContacts(json.data || [])
+    } catch (error) {
+      console.error('Failed to load emergency contacts', error)
+    }
+  }
+
+  const sendAlert = async (contactId = null) => {
+    const target = contactId || 'all'
+    const contact = contacts.find((item) => item.id === contactId)
+    setSendingTarget(target)
+    setAlertFeedback(null)
+
+    try {
+      const options = { method: 'POST' }
+      if (contactId) {
+        options.headers = { 'Content-Type': 'application/json' }
+        options.body = JSON.stringify({ contactId })
+      }
+
+      const res = await fetch(`${API}/notifications/send-alert`, options)
+      const json = await res.json()
+      if (!res.ok) {
+        throw new Error(json.error?.message || 'Failed to send alert.')
+      }
+
+      const { accepted, failed, total } = json.data
+      setAlertFeedback({
+        type: failed ? 'error' : 'success',
+        message: `${contact ? `Alert for ${contact.name}` : 'Alert to all contacts'} accepted by FCM for ${accepted} of ${total} device(s); ${failed} failed.`,
+      })
+    } catch (error) {
+      setAlertFeedback({
+        type: 'error',
+        message: error.message || 'Failed to send alert.',
+      })
+    } finally {
+      setSendingTarget(null)
+    }
   }
 
   if (loading) {
@@ -27,7 +77,51 @@ export default function AlertHistoryPage() {
 
   return (
     <main>
-      <h1 className="text-2xl font-bold text-primary mb-6">Alert History</h1>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-primary">Alert History</h1>
+        <button
+          type="button"
+          onClick={() => sendAlert()}
+          disabled={sendingTarget !== null}
+          className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {sendingTarget === 'all' ? 'Sending...' : 'Send to all'}
+        </button>
+      </div>
+      {alertFeedback && (
+        <p
+          role="status"
+          className={`mb-4 text-sm ${alertFeedback.type === 'error' ? 'text-red-700' : 'text-green-700'}`}
+        >
+          {alertFeedback.message}
+        </p>
+      )}
+      <section className="mb-8">
+        <h2 className="mb-3 text-lg font-semibold text-primary">Emergency contacts</h2>
+        {contacts.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No emergency contacts configured.</p>
+        ) : (
+          <div className="divide-y rounded-xl bg-card">
+            {contacts.map((contact) => (
+              <div key={contact.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
+                <div>
+                  <p className="font-semibold text-primary">{contact.name}</p>
+                  <p className="text-sm text-muted-foreground">{contact.mobileNumber}</p>
+                  <p className="text-xs text-muted-foreground">{contact.slot}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => sendAlert(contact.id)}
+                  disabled={sendingTarget !== null}
+                  className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  {sendingTarget === contact.id ? 'Sending...' : 'Send alert'}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
       {alerts.length === 0 ? (
         <p className="text-sm text-muted-foreground">No leakage events recorded yet.</p>
       ) : (

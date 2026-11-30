@@ -3,7 +3,7 @@ import GasGauge from '../features/dashboard/GasGauge'
 import StatusCard from '../features/dashboard/StatusCard'
 import DangerBanner from '../features/dashboard/DangerBanner'
 
-const API = 'http://localhost:5000/api'
+const API = 'http://192.168.0.181:5000/api'
 
 export default function DashboardPage() {
   const [dashboard, setDashboard] = useState({

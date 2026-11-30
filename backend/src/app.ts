@@ -3,6 +3,7 @@ import cors from 'cors'
 import dotenv from 'dotenv'
 import helmet from 'helmet'
 import rateLimit from 'express-rate-limit'
+import { getCorsOrigins } from './config/cors'
 
 import { connectDB } from './config/db'
 import deviceRouter from './routes/deviceRoutes'
@@ -18,7 +19,7 @@ const PORT = process.env.PORT || 5000
 // Security middleware
 app.use(helmet())
 app.use(cors({
-  origin: process.env.FRONTEND_ORIGIN || 'http://localhost:5173',
+  origin: getCorsOrigins(),
   credentials: true,
 }))
 

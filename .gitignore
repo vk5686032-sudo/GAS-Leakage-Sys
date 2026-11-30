@@ -21,3 +21,7 @@ lerna-debug.log*
 *.tsbuildinfo
 .DS_Store
 Thumbs.db
+backend/src/config/google-services.json
+.gitignore
+backend/src/config/gasleakagesys-firebase-adminsdk-fbsvc-640f61d4c2.json
+mobile-app/android/app/google-services.json

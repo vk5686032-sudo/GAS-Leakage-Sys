@@ -6,12 +6,12 @@ import * as SecureStore from 'expo-secure-store';
 // For iOS Emulator: localhost
 // For Physical Devices: use your machine's local IP address
 // For Production: use the deployed HTTPS URL
-const baseURL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://10.0.2.2:5000/api';
+export const API_BASE_URL = process.env.EXPO_PUBLIC_API_BASE_URL || 'http://192.168.0.181:5000/api';
 
 // Create axios instance with /api prefix in baseURL
 // This means all API calls use relative paths like /device/dashboard, /contacts, etc.
 const api: AxiosInstance = axios.create({
-  baseURL,
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',

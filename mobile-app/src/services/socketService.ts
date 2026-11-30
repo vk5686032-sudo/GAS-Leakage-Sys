@@ -1,11 +1,13 @@
 import { useEffect } from 'react';
 import { io, Socket } from 'socket.io-client';
+import { API_BASE_URL } from '../api/apiClient';
+
 
 // Socket.IO URL - use same machine as API
 // Android Emulator: 10.0.2.2 (maps to host localhost)
 // iOS Emulator: localhost
 // Physical Devices: machine's local IP
-const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || 'http://10.0.2.2:5000';
+const SOCKET_URL = process.env.EXPO_PUBLIC_SOCKET_URL || new URL(API_BASE_URL).origin;
 
 // Singleton socket instance
 let socket: Socket | null = null;
@@ -61,7 +63,7 @@ export const initSocketIo = (): Socket => {
   if (socket) return socket;
 
   socket = io(SOCKET_URL, {
-    transports: ['websocket', 'polling'],
+    transports: ['polling', 'websocket'],
     reconnectionAttempts: 5,
     reconnectionDelay: 1000,
     timeout: 20000,

@@ -4,6 +4,9 @@ import GasReading from '../models/GasReading'
 import EmergencyContact from '../models/EmergencyContact'
 import Alert from '../models/Alert'
 import NotificationAttempt from '../models/NotificationAttempt'
+import PushToken from '../models/PushToken'
+
+const firebase = require('../service/firebase')
 
 // Rate limiting counter
 const rateLimitStore = new Map<string, { count: number; firstMs: number }>()
@@ -77,6 +80,7 @@ export const ingestReading = async (req: Request, res: Response) => {
     const triggerValue = Math.max(reading, gasPercentage || 0)
 
     let alertStatus = 'CLEARED'
+    let alertCreated = false
     let alertToUpdate = await Alert.findOne({
       deviceId,
       status: 'ACTIVE',
@@ -97,6 +101,7 @@ export const ingestReading = async (req: Request, res: Response) => {
           peakValue: triggerValue,
         })
         await alertToUpdate.save()
+        alertCreated = true
       } else {
         // Update existing alert
         if (triggerValue > (alertToUpdate.triggerValue || 0)) {
@@ -112,6 +117,14 @@ export const ingestReading = async (req: Request, res: Response) => {
       alertToUpdate.status = 'CLEARED'
       alertToUpdate.clearedAt = new Date()
       await alertToUpdate.save()
+    }
+
+    if (alertCreated && alertToUpdate) {
+      try {
+        await sendAlertPush(alertToUpdate)
+      } catch (error) {
+        console.error('Failed to send alert push notification:', error)
+      }
     }
 
     // In a full implementation, would emit Socket.IO events here
@@ -616,4 +629,247 @@ function evaluateMonitoringStatus(reading: number, unit: string): 'SAFE' | 'DANG
     return 'SAFE'
   }
   return 'UNKNOWN'
+}
+
+export const registerPushToken = async (req: Request, res: Response) => {
+  try {
+    const { token, platform, name, mobileNumber } = req.body
+    const normalizedToken = typeof token === 'string' ? token.trim() : ''
+    const normalizedName = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : ''
+    const normalizedMobileNumber = typeof mobileNumber === 'string'
+      ? normalizeContactPhone(mobileNumber)
+      : ''
+    console.info('[Push] Device token registration received', {
+      platform,
+      tokenProvided: Boolean(normalizedToken),
+      tokenLength: normalizedToken.length,
+      identityProvided: Boolean(normalizedName && normalizedMobileNumber),
+    })
+
+    if (!normalizedToken || normalizedToken.length > 4096 || platform !== 'android' || !normalizedName || !normalizedMobileNumber) {
+      console.warn('[Push] Device token registration rejected', {
+        platform,
+        tokenProvided: Boolean(normalizedToken),
+        tokenLength: normalizedToken.length,
+        identityProvided: Boolean(normalizedName && normalizedMobileNumber),
+      })
+      return res.status(400).json({
+        error: {
+          code: 'VALIDATION_ERROR',
+          message: 'A valid Android push token, contact name, and mobile number are required.',
+        },
+      })
+    }
+
+    const contacts = await EmergencyContact.find({ ownerId: 'owner_1' }).lean()
+    const matchingContacts = contacts.filter((contact) => (
+      contact.name.trim().replace(/\s+/g, ' ').toLowerCase() === normalizedName.toLowerCase()
+      && normalizeContactPhone(contact.mobileNumber) === normalizedMobileNumber
+    ))
+
+    if (matchingContacts.length !== 1) {
+      console.warn('[Push] Device token identity did not match exactly one emergency contact', {
+        matchCount: matchingContacts.length,
+      })
+      return res.status(matchingContacts.length ? 409 : 404).json({
+        error: {
+          code: matchingContacts.length ? 'AMBIGUOUS_CONTACT' : 'CONTACT_NOT_FOUND',
+          message: matchingContacts.length
+            ? 'More than one emergency contact matches this name and number.'
+            : 'No emergency contact matches this name and number.',
+        },
+      })
+    }
+
+    const contact = matchingContacts[0]
+    await PushToken.findOneAndUpdate(
+      { token: normalizedToken },
+      {
+        ownerId: 'owner_1',
+        token: normalizedToken,
+        platform,
+        contactId: contact._id,
+      },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    )
+    console.info('[Push] Device token registered', {
+      ownerId: 'owner_1',
+      platform,
+      token: maskPushToken(normalizedToken),
+      contactId: contact._id.toString(),
+    })
+
+    return res.json({ data: { registered: true, contactId: contact._id.toString() } })
+  } catch (error) {
+    console.error('[Push] Device token registration failed', getPushErrorDetails(error))
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to register push token',
+      },
+    })
+  }
+}
+
+export const sendManualAlertPush = async (req: Request, res: Response) => {
+  try {
+    console.info('[Push] Manual alert requested')
+    const notification = {
+      title: 'Gas Leakage System Alert',
+      body: 'A alert was sent from the dashboard. Please check the gas monitoring system.',
+      data: { type: 'MANUAL_ALERT' },
+    }
+    const contactId = req.body?.contactId
+    let result
+
+    if (contactId !== undefined) {
+      if (typeof contactId !== 'string' || !/^[a-f\d]{24}$/i.test(contactId)) {
+        return res.status(400).json({
+          error: { code: 'VALIDATION_ERROR', message: 'A valid contact ID is required.' },
+        })
+      }
+
+      const contact = await EmergencyContact.findOne({ _id: contactId, ownerId: 'owner_1' }).lean()
+      if (!contact) {
+        return res.status(404).json({
+          error: { code: 'CONTACT_NOT_FOUND', message: 'Emergency contact was not found.' },
+        })
+      }
+
+      result = await sendPushToLatestDevice(notification, contact)
+    } else {
+      const contacts = await EmergencyContact.find({ ownerId: 'owner_1' }).sort({ slot: 1 }).lean()
+      const contactResults = await Promise.all(contacts.map((contact) => sendPushToLatestDevice(notification, contact)))
+      const accepted = contactResults.reduce((total, contactResult) => total + contactResult.accepted, 0)
+      result = { total: contacts.length, accepted, failed: contacts.length - accepted }
+    }
+
+    if (result.total === 0) {
+      console.warn('[Push] Manual alert not sent: no matching contact device token', { contactId })
+      return res.status(404).json({
+        error: {
+          code: 'NO_REGISTERED_DEVICES',
+          message: contactId
+            ? 'No app device is registered for this emergency contact.'
+            : 'No emergency-contact app devices are registered.',
+        },
+      })
+    }
+
+    console.info('[Push] Manual alert finished', result)
+    return res.json({ data: result })
+  } catch (error) {
+    console.error('[Push] Manual alert request failed', getPushErrorDetails(error))
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to send alert push notifications.',
+      },
+    })
+  }
+}
+
+async function sendAlertPush(alert: any): Promise<void> {
+  const contacts = await EmergencyContact.find({ ownerId: 'owner_1' }).sort({ slot: 1 }).lean()
+  await Promise.all(contacts.map((contact) => sendPushToLatestDevice({
+    alertId: alert._id.toString(),
+    title: 'Gas leakage detected',
+    body: `Reading ${alert.triggerValue} ${alert.unit} crossed the safety threshold.`,
+    data: { alertId: alert._id.toString(), type: 'GAS_ALERT' },
+  }, contact)))
+}
+
+async function sendPushToLatestDevice(
+  notification: {
+  alertId?: string
+  title: string
+  body: string
+  data: Record<string, string>
+  },
+  contact: { _id: { toString(): string }; name: string; slot: 'PRIMARY' | 'SECONDARY' }
+): Promise<{ total: number; accepted: number; failed: number }> {
+  const contactId = contact._id.toString()
+  console.info('[Push] Looking up latest registered device token for contact', { contactId })
+  const devices = await PushToken.find({ ownerId: 'owner_1', contactId })
+    .sort({ updatedAt: -1, createdAt: -1 })
+    .limit(1)
+    .lean()
+  console.info('[Push] Latest contact device token found', { contactId, count: devices.length })
+
+  const results = await Promise.all(devices.map(async (device) => {
+    const maskedToken = maskPushToken(device.token)
+    const attempt = {
+      ownerId: 'owner_1',
+      ...(notification.alertId ? { alertId: notification.alertId } : {}),
+      recipientType: contact.slot,
+      recipientName: contact.name,
+      maskedRecipient: maskedToken,
+      channel: 'PUSH' as const,
+      attemptedAt: new Date(),
+    }
+
+    let status: 'SENT_TO_PROVIDER' | 'FAILED'
+    let providerMessageId: string | undefined
+    let failureCode: string | undefined
+
+    try {
+      console.info('[Push] Sending FCM notification', { token: maskedToken })
+      providerMessageId = await firebase.sendPushNotification(device.token, {
+        title: notification.title,
+        body: `For ${contact.name}: ${notification.body}`,
+        data: { ...notification.data, contactId },
+      })
+      status = 'SENT_TO_PROVIDER'
+      console.info('[Push] FCM accepted notification', {
+        token: maskedToken,
+        providerMessageId,
+      })
+    } catch (error: any) {
+      status = 'FAILED'
+      failureCode = typeof error?.code === 'string' ? error.code : 'FCM_SEND_FAILED'
+      console.error('[Push] FCM rejected notification', {
+        token: maskedToken,
+        ...getPushErrorDetails(error),
+      })
+    }
+
+    try {
+      await NotificationAttempt.create({
+        ...attempt,
+        status,
+        ...(providerMessageId ? { providerMessageId } : {}),
+        ...(failureCode ? { failureCode } : {}),
+      })
+      console.info('[Push] Notification attempt recorded', { token: maskedToken, status })
+    } catch (error) {
+      console.error('[Push] Failed to record notification attempt', {
+        token: maskedToken,
+        status,
+        ...getPushErrorDetails(error),
+      })
+      throw error
+    }
+
+    return status
+  }))
+
+  const accepted = results.filter((status) => status === 'SENT_TO_PROVIDER').length
+  const summary = { total: devices.length, accepted, failed: devices.length - accepted }
+  console.info('[Push] FCM delivery summary', summary)
+  return summary
+}
+
+function maskPushToken(token: string): string {
+  return token.length <= 8 ? '********' : `${token.slice(0, 4)}...${token.slice(-4)}`
+}
+
+function normalizeContactPhone(value: string): string {
+  return value.replace(/\D/g, '')
+}
+
+function getPushErrorDetails(error: any): { code: string; message: string } {
+  return {
+    code: typeof error?.code === 'string' ? error.code : 'FCM_SEND_FAILED',
+    message: typeof error?.message === 'string' ? error.message : 'Unknown push notification error',
+  }
 }

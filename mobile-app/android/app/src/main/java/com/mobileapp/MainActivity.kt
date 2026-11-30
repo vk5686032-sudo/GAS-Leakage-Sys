@@ -1,4 +1,4 @@
-package com.mobileapp
+package com.vasanth1104.mobileapp
 
 import android.os.Build
 import android.os.Bundle

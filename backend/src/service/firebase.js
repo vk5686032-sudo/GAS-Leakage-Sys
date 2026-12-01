@@ -2,15 +2,22 @@ const admin = require('firebase-admin')
 
 function getMessaging() {
 	if (admin.apps.length === 0) {
-		const projectId = process.env.FIREBASE_PROJECT_ID || 'gasleakagesys'
+		const projectId = process.env.FIREBASE_PROJECT_ID
+		const clientEmail = process.env.FIREBASE_CLIENT_EMAIL
+		const privateKey = process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n')
+
+		if (!projectId || !clientEmail || !privateKey) {
+			throw new Error('Firebase Admin credentials are missing. Set FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY.')
+		}
+
 		console.info('[FCM] Initializing Firebase Admin', {
 			projectId,
-			credential: 'applicationDefault',
+			credential: 'environment',
 		})
 
 		try {
 			admin.initializeApp({
-				credential: admin.credential.applicationDefault(),
+				credential: admin.credential.cert({ projectId, clientEmail, privateKey }),
 				projectId,
 			})
 		} catch (error) {

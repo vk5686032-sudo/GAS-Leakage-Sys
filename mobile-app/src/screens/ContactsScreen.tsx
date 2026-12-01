@@ -17,7 +17,7 @@ import { maskPhoneNumber, validatePhoneNumber } from '../utils/phoneMask';
 // Types
 interface EmergencyContact {
   id: string;
-  slot: 'PRIMARY' | 'SECONDARY';
+  slot?: 'PRIMARY' | 'SECONDARY';
   name: string;
   mobileNumber: string;
   maskedMobile: string;
@@ -26,7 +26,7 @@ interface EmergencyContact {
 export default function ContactsScreen() {
   const { token } = useAuth();
   const [contacts, setContacts] = useState<EmergencyContact[]>([]);
-  const [form, setForm] = useState({ slot: 'primary', name: '', mobileNumber: '' });
+  const [form, setForm] = useState({ name: '', mobileNumber: '' });
   const [error, setError] = useState<string>('');
   const [isSaving, setIsSaving] = useState(false);
   const navigation = useNavigation();
@@ -60,14 +60,14 @@ export default function ContactsScreen() {
 
     setIsSaving(true);
     try {
-      const res = await api.put(`/contacts/${form.slot}`, {
+      const res = await api.post('/contacts', {
         name: form.name,
         mobileNumber: form.mobileNumber,
       });
       const json = res.data;
 
       if (res.status >= 200 && res.status < 300) {
-        setForm({ slot: 'primary', name: '', mobileNumber: '' });
+        setForm({ name: '', mobileNumber: '' });
         setError('');
         loadContacts();
       } else {
@@ -81,10 +81,10 @@ export default function ContactsScreen() {
     }
   };
 
-  const removeContact = async (slot: 'PRIMARY' | 'SECONDARY') => {
+  const removeContact = async (contact: EmergencyContact) => {
     Alert.alert(
       'Delete contact',
-      `Are you sure you want to delete the ${slot.toLowerCase()} contact?`,
+      `Are you sure you want to delete ${contact.name}?`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -92,7 +92,7 @@ export default function ContactsScreen() {
           style: 'destructive',
           onPress: async () => {
             try {
-              await api.delete(`/contacts/${slot.toLowerCase()}`);
+              await api.delete(`/contacts/${contact.id}`);
               setError('');
               loadContacts();
             } catch (err: any) {
@@ -108,10 +108,6 @@ export default function ContactsScreen() {
     return maskPhoneNumber(mobileNumber);
   };
 
-  const handleSlotChange = (slot: 'PRIMARY' | 'SECONDARY') => {
-    setForm({ ...form, slot });
-  };
-
   return (
     <ScrollView
       contentContainerStyle={styles.container}
@@ -119,27 +115,11 @@ export default function ContactsScreen() {
     >
       <View style={styles.header}>
         <Text style={styles.headerTitle}>Emergency Contacts</Text>
-        <Text style={styles.headerSub}>Manage the two contacts notified in case of a gas leak.</Text>
+        <Text style={styles.headerSub}>Manage the contacts notified in case of a gas leak.</Text>
       </View>
 
       <View style={styles.formSection}>
-        <Text style={styles.formLabel}>Add / Update Contact</Text>
-
-        <View style={styles.formGroup}>
-          <Text style={styles.formLabel}>Slot</Text>
-          <View style={styles.formControl}>
-            <TextInput
-              value={form.slot}
-              onChangeText={(text: string) => {
-                if (text === 'primary' || text === 'secondary') {
-                  setForm({ ...form, slot: text });
-                }
-              }}
-              placeholder="primary or secondary"
-              style={styles.input}
-            />
-          </View>
-        </View>
+        <Text style={styles.formLabel}>Add Contact</Text>
 
         <View style={styles.formGroup}>
           <Text style={styles.formLabel}>Name</Text>
@@ -148,7 +128,6 @@ export default function ContactsScreen() {
             onChangeText={(text: string) => setForm({ ...form, name: text })}
             placeholder="Contact name"
             style={styles.input}
-            required
           />
         </View>
 
@@ -161,7 +140,7 @@ export default function ContactsScreen() {
             style={styles.input}
             keyboardType="phone-pad"
             autoCapitalize="none"
-            autoCompleteType="off"
+            autoComplete="off"
             returnKeyType="done"
           />
           {error && <Text style={styles.formError}>{error}</Text>}
@@ -187,13 +166,13 @@ export default function ContactsScreen() {
               <View style={styles.contactInfo}>
                 <Text style={styles.contactName}>{item.name}</Text>
                 <Text style={styles.contactMasked}>
-                  {formatMaskedNumber(item.mobileNumber)} ·
-                  <Text style={styles.contactSlot}>{item.slot}</Text>
+                  {formatMaskedNumber(item.mobileNumber)}
+                  {item.slot ? <Text style={styles.contactSlot}> · {item.slot}</Text> : null}
                 </Text>
               </View>
               <TouchableOpacity
                 style={styles.contactDeleteBtn}
-                onPress={() => removeContact(item.slot)}
+                onPress={() => removeContact(item)}
               >
                 <Text style={styles.contactDeleteText}>Delete</Text>
               </TouchableOpacity>

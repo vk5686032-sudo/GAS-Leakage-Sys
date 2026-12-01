@@ -106,7 +106,7 @@ export default function AlertHistoryPage() {
                 <div>
                   <p className="font-semibold text-primary">{contact.name}</p>
                   <p className="text-sm text-muted-foreground">{contact.mobileNumber}</p>
-                  <p className="text-xs text-muted-foreground">{contact.slot}</p>
+                  {contact.slot ? <p className="text-xs text-muted-foreground">{contact.slot}</p> : null}
                 </div>
                 <button
                   type="button"

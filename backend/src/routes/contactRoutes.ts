@@ -1,6 +1,6 @@
 import { Router, Request, Response } from 'express'
 import {
-  upsertContact,
+  appendContactFromLegacySlot,
   deleteContact,
   deleteContactById,
   createContact,
@@ -15,9 +15,9 @@ router.get('/', getContacts)
 // POST /api/contacts - Append a contact to the list
 router.post('/', createContact)
 
-// Legacy fixed-slot routes, still used by the mobile app
-router.put('/primary', upsertContact)
-router.put('/secondary', upsertContact)
+// Legacy routes now append too, so old clients cannot overwrite saved contacts.
+router.put('/primary', appendContactFromLegacySlot)
+router.put('/secondary', appendContactFromLegacySlot)
 router.delete('/primary', deleteContact)
 router.delete('/secondary', deleteContact)
 

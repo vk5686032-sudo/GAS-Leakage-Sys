@@ -106,11 +106,11 @@ export default function EmergencyContactsPage() {
                   <div>
                     <p className="font-medium">{c.name}</p>
                     <p className="text-xs text-muted-foreground">
-                      {c.slot} · {c.maskedMobile}
+                      {c.slot ? `${c.slot} · ` : ''}{c.maskedMobile}
                     </p>
                   </div>
                   <button
-                    onClick={() => removeContact(c.slot)}
+                    onClick={() => removeContact(c.id)}
                     className="text-sm text-red-600 hover:underline"
                   >
                     Delete

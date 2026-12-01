@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "drive-post-api-contacts-contacts-leasecfe",
+  "projectId": "gas-leakage-frontend-ea56d432",
+  "createdAt": 1796122189733,
+  "steps": [
+    {
+      "tool": "reticle_act",
+      "anchor": {
+        "kind": "role",
+        "role": "button",
+        "name": "Save Contact"
+      },
+      "args": {},
+      "action": "click",
+      "expect": {
+        "kind": "net",
+        "method": "POST",
+        "urlContains": "/api/contacts",
+        "status": 201,
+        "requestBodyMatches": {
+          "name": "Reticle Test Contact",
+          "mobileNumber": "+911234567890"
+        }
+      }
+    }
+  ],
+  "startPath": "/contacts"
+}

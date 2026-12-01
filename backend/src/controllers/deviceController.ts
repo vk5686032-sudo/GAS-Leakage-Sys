@@ -360,9 +360,9 @@ export const getContacts = async (req: Request, res: Response) => {
   }
 }
 
-export const upsertContact = async (req: Request, res: Response) => {
+export const appendContactFromLegacySlot = async (req: Request, res: Response) => {
   try {
-    // Route is /primary or /secondary (no :slot param)
+    // Keep legacy clients working, but never replace an existing contact.
     const slot = req.path.replace('/', '').toUpperCase() as 'PRIMARY' | 'SECONDARY'
     const { name, mobileNumber } = req.body
 
@@ -373,23 +373,12 @@ export const upsertContact = async (req: Request, res: Response) => {
       })
     }
 
-    let contact = await EmergencyContact.findOne({ ownerId: 'owner_1', slot } as any)
-
-    if (contact) {
-      // Update existing
-      contact.name = name
-      contact.mobileNumber = mobileNumber
-      await contact.save()
-    } else {
-      // Create new
-      contact = new EmergencyContact({
-        ownerId: 'owner_1',
-        slot,
-        name,
-        mobileNumber,
-      })
-      await contact.save()
-    }
+    const contact = await EmergencyContact.create({
+      ownerId: 'owner_1',
+      slot,
+      name,
+      mobileNumber,
+    })
 
     return res.json({ data: serializeContact(contact) })
   } catch (error: any) {
@@ -435,14 +424,15 @@ export const createContact = async (req: Request, res: Response) => {
 
 export const deleteContactById = async (req: Request, res: Response) => {
   try {
-    if (!/^[a-f\d]{24}$/i.test(req.params.id)) {
+    const contactId = req.params.id
+    if (typeof contactId !== 'string' || !/^[a-f\d]{24}$/i.test(contactId)) {
       return res.status(400).json({
         error: { code: 'VALIDATION_ERROR', message: 'A valid contact ID is required' },
       })
     }
 
     const result = await EmergencyContact.findOneAndDelete({
-      _id: req.params.id,
+      _id: contactId,
       ownerId: 'owner_1',
     })
 

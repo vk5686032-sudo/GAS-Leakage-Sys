@@ -1,0 +1,31 @@
+- generic [ref=f7e3]:
+  - banner [ref=f7e4]:
+    - generic [ref=f7e5]: Gas Leakage Detection
+    - generic [ref=f7e7]: Welcome
+  - navigation [ref=f7e9]:
+    - link "Home" [ref=f7e10] [cursor=pointer]:
+      - /url: /
+    - link "Dashboard" [ref=f7e15] [cursor=pointer]:
+      - /url: /dashboard
+    - link "Contacts" [ref=f7e22] [cursor=pointer]:
+      - /url: /contacts
+    - link "Notifications" [ref=f7e29] [cursor=pointer]:
+      - /url: /notifications
+    - link "Device Status" [ref=f7e34] [cursor=pointer]:
+      - /url: /device-status
+    - link "Alert History" [ref=f7e39] [cursor=pointer]:
+      - /url: /alert-history
+  - main [ref=f7e44]:
+    - generic [ref=f7e45]: Gas Leakage Detection
+    - heading "Monitor & Protect Your Home" [level=1] [ref=f7e47]
+    - paragraph [ref=f7e48]: Real-time gas leakage monitoring and emergency alert system.
+    - generic [ref=f7e49]:
+      - generic [ref=f7e50]:
+        - generic [ref=f7e51]: "0"
+        - paragraph [ref=f7e52]: Gas Readings
+      - generic [ref=f7e53]:
+        - generic [ref=f7e54]: "0"
+        - paragraph [ref=f7e55]: Emergency Contacts
+    - generic [ref=f7e56]:
+      - button "View Dashboard" [ref=f7e57] [cursor=pointer]
+      - button "Manage Contacts" [ref=f7e58] [cursor=pointer]

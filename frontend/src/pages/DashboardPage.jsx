@@ -2,8 +2,7 @@ import { useState, useEffect } from 'react'
 import GasGauge from '../features/dashboard/GasGauge'
 import StatusCard from '../features/dashboard/StatusCard'
 import DangerBanner from '../features/dashboard/DangerBanner'
-
-const API = 'http://192.168.0.181:5000/api'
+import { API } from '../config/api'
 
 export default function DashboardPage() {
   const [dashboard, setDashboard] = useState({

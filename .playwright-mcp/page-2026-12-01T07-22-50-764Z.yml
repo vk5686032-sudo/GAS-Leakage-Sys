@@ -1,0 +1,18 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]: Gas Leakage Detection
+    - generic [ref=e7]: Welcome
+  - navigation [ref=e9]:
+    - link "Home" [ref=e10] [cursor=pointer]:
+      - /url: /
+    - link "Dashboard" [ref=e15] [cursor=pointer]:
+      - /url: /dashboard
+    - link "Contacts" [ref=e22] [cursor=pointer]:
+      - /url: /contacts
+    - link "Notifications" [ref=e29] [cursor=pointer]:
+      - /url: /notifications
+    - link "Device Status" [ref=e34] [cursor=pointer]:
+      - /url: /device-status
+    - link "Alert History" [ref=e39] [cursor=pointer]:
+      - /url: /alert-history
+  - paragraph [ref=e44]: Loading data...

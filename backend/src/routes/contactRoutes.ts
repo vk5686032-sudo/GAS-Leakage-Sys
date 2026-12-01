@@ -1,21 +1,27 @@
 import { Router, Request, Response } from 'express'
-import { upsertContact, deleteContact, getContacts } from '../controllers/deviceController'
+import {
+  upsertContact,
+  deleteContact,
+  deleteContactById,
+  createContact,
+  getContacts,
+} from '../controllers/deviceController'
 
 const router = Router()
 
-// GET /api/contacts - Get owner's two contact slots
+// GET /api/contacts - Get all of the owner's emergency contacts
 router.get('/', getContacts)
 
-// PUT /api/contacts/primary - Create or update primary contact
+// POST /api/contacts - Append a contact to the list
+router.post('/', createContact)
+
+// Legacy fixed-slot routes, still used by the mobile app
 router.put('/primary', upsertContact)
-
-// PUT /api/contacts/secondary - Create or update secondary contact
 router.put('/secondary', upsertContact)
-
-// DELETE /api/contacts/primary - Delete primary contact
 router.delete('/primary', deleteContact)
-
-// DELETE /api/contacts/secondary - Delete secondary contact
 router.delete('/secondary', deleteContact)
+
+// DELETE /api/contacts/:id - Must stay after the slot routes above
+router.delete('/:id', deleteContactById)
 
 export default router

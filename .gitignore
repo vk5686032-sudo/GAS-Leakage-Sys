@@ -30,3 +30,6 @@ backend/src/config/gasleakagesys-firebase-adminsdk-fbsvc-640f61d4c2 (1).json
 **/google-services.json
 **/*firebase-adminsdk*.json
 **/*service-account*.json
+
+# Vercel CLI
+.vercel

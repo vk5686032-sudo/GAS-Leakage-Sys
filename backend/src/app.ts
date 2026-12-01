@@ -14,7 +14,10 @@ import notificationRouter from './routes/notificationRoutes'
 dotenv.config()
 
 const app = express()
-const PORT = process.env.PORT || 5000
+
+// Vercel/most proxies terminate TLS in front of the app, so req.ip and the
+// rate limiter need the forwarded headers trusted.
+app.set('trust proxy', 1)
 
 // Security middleware
 app.use(helmet())

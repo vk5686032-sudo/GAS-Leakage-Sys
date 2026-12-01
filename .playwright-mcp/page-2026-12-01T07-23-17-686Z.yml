@@ -1,0 +1,39 @@
+- generic [ref=f3e3]:
+  - banner [ref=f3e4]:
+    - generic [ref=f3e5]: Gas Leakage Detection
+    - generic [ref=f3e7]: Welcome
+  - navigation [ref=f3e9]:
+    - link "Home" [ref=f3e10] [cursor=pointer]:
+      - /url: /
+    - link "Dashboard" [ref=f3e15] [cursor=pointer]:
+      - /url: /dashboard
+    - link "Contacts" [ref=f3e22] [cursor=pointer]:
+      - /url: /contacts
+    - link "Notifications" [ref=f3e29] [cursor=pointer]:
+      - /url: /notifications
+    - link "Device Status" [ref=f3e34] [cursor=pointer]:
+      - /url: /device-status
+    - link "Alert History" [ref=f3e39] [cursor=pointer]:
+      - /url: /alert-history
+  - main [ref=f3e44]:
+    - heading "Emergency Contacts" [level=1] [ref=f3e45]
+    - paragraph [ref=f3e46]: Manage the two contacts notified in case of a gas leak.
+    - generic [ref=f3e47]:
+      - generic [ref=f3e48]:
+        - heading "Add / Update Contact" [level=2] [ref=f3e49]
+        - generic [ref=f3e50]:
+          - generic [ref=f3e51]:
+            - generic [ref=f3e52]: Slot
+            - combobox [ref=f3e53]:
+              - option "Primary" [selected]
+              - option "Secondary"
+          - generic [ref=f3e54]:
+            - generic [ref=f3e55]: Name
+            - textbox "Contact name" [ref=f3e56]
+          - generic [ref=f3e57]:
+            - generic [ref=f3e58]: Mobile Number
+            - textbox "+911234567890" [ref=f3e59]
+          - button "Save Contact" [ref=f3e60] [cursor=pointer]
+      - generic [ref=f3e61]:
+        - heading "Saved Contacts" [level=2] [ref=f3e62]
+        - paragraph [ref=f3e63]: Loading...

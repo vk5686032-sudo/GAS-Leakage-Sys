@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-const API = 'http://192.168.0.181:5000/api'
+import { API } from '../config/api'
 
 const statusLabels = {
   QUEUED: { label: 'Queued', cls: 'bg-amber-100 text-amber-700' },

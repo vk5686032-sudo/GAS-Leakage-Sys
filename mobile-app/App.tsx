@@ -187,18 +187,22 @@ export default function App() {
                 <Text style={styles.identityDescription}>
                   Enter the name and number exactly as saved in Emergency Contacts. This phone's newest push token will be matched to that contact.
                 </Text>
+                <Text style={styles.identityLabel}>Contact name</Text>
                 <TextInput
                   value={name}
                   onChangeText={setName}
-                  placeholder="Contact name"
+                  placeholder="e.g. Vasanth"
+                  placeholderTextColor="#94a3b8"
                   autoCapitalize="words"
                   style={styles.identityInput}
                   accessibilityLabel="Emergency contact name"
                 />
+                <Text style={styles.identityLabel}>Mobile number</Text>
                 <TextInput
                   value={mobileNumber}
                   onChangeText={setMobileNumber}
-                  placeholder="+911234567890"
+                  placeholder="e.g. +911234567890"
+                  placeholderTextColor="#94a3b8"
                   keyboardType="phone-pad"
                   style={styles.identityInput}
                   accessibilityLabel="Emergency contact mobile number"
@@ -230,6 +234,7 @@ const styles = StyleSheet.create({
   identityContent: { flexGrow: 1, justifyContent: 'center', padding: 24 },
   identityTitle: { color: '#0f172a', fontSize: 24, fontWeight: '700' },
   identityDescription: { color: '#475569', fontSize: 15, lineHeight: 22, marginTop: 10, marginBottom: 24 },
+  identityLabel: { color: '#0f172a', fontSize: 14, fontWeight: '600', marginBottom: 6 },
   identityInput: {
     backgroundColor: '#ffffff',
     borderColor: '#cbd5e1',

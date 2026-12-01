@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react'
-
-const API = 'http://192.168.0.181:5000/api'
+import { API } from '../config/api'
 
 export default function EmergencyContactsPage() {
   const [contacts, setContacts] = useState([])
   const [loading, setLoading] = useState(true)
-  const [form, setForm] = useState({ slot: 'primary', name: '', mobileNumber: '' })
+  const [form, setForm] = useState({ name: '', mobileNumber: '' })
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -27,8 +26,8 @@ export default function EmergencyContactsPage() {
     e.preventDefault()
     setError('')
     try {
-      const res = await fetch(`${API}/contacts/${form.slot}`, {
-        method: 'PUT',
+      const res = await fetch(`${API}/contacts`, {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: form.name, mobileNumber: form.mobileNumber }),
       })
@@ -37,16 +36,16 @@ export default function EmergencyContactsPage() {
         setError(json.error?.message || 'Failed to save contact')
         return
       }
-      setForm({ slot: 'primary', name: '', mobileNumber: '' })
+      setForm({ name: '', mobileNumber: '' })
       loadContacts()
     } catch (err) {
       setError('Failed to save contact')
     }
   }
 
-  const removeContact = async (slot) => {
+  const removeContact = async (id) => {
     try {
-      await fetch(`${API}/contacts/${slot.toLowerCase()}`, { method: 'DELETE' })
+      await fetch(`${API}/contacts/${id}`, { method: 'DELETE' })
       loadContacts()
     } catch (err) {
       console.error('Failed to delete contact', err)
@@ -57,24 +56,13 @@ export default function EmergencyContactsPage() {
     <main>
       <h1 className="text-2xl font-bold text-primary mb-2">Emergency Contacts</h1>
       <p className="text-muted-foreground mb-6">
-        Manage the two contacts notified in case of a gas leak.
+        Manage the contacts notified in case of a gas leak. Every contact you save is added to the list.
       </p>
 
       <div className="grid lg:grid-cols-2 gap-6">
         <div className="rounded-2xl bg-card p-6">
-          <h2 className="text-lg font-semibold mb-4">Add / Update Contact</h2>
+          <h2 className="text-lg font-semibold mb-4">Add Contact</h2>
           <form onSubmit={saveContact} className="space-y-3">
-            <div>
-              <label className="block text-sm font-medium mb-1">Slot</label>
-              <select
-                value={form.slot}
-                onChange={(e) => setForm({ ...form, slot: e.target.value })}
-                className="w-full rounded border p-2 bg-background"
-              >
-                <option value="primary">Primary</option>
-                <option value="secondary">Secondary</option>
-              </select>
-            </div>
             <div>
               <label className="block text-sm font-medium mb-1">Name</label>
               <input

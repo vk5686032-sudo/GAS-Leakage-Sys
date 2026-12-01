@@ -174,12 +174,13 @@ export const ingestHeartbeat = async (req: Request, res: Response) => {
     // Update device status
     device.wifiConnected = wifiConnected ?? device.wifiConnected
     device.sensorStatus = sensorStatus ?? device.sensorStatus
+    device.lastSeenAt = new Date()
     await device.save()
 
     return res.json({
       data: {
         deviceId,
-        status: device.status,
+        status: 'ONLINE',
       },
     })
   } catch (error: any) {
@@ -200,9 +201,14 @@ export const getDashboard = async (req: Request, res: Response) => {
       .sort({ receivedAt: -1 })
       .lean()
 
-    // Get device status
-    const device = await Device.findOne({})
-      .lean()
+    // Get device status. The stored status is never refreshed on its own, so it is
+    // derived from how recently the device was last seen.
+    const deviceDoc = await Device.findOne({}).lean()
+    const offlineAfterMs = Number(process.env.DEVICE_OFFLINE_AFTER_SECONDS || 120) * 1000
+    const lastSeenMs = deviceDoc?.lastSeenAt ? new Date(deviceDoc.lastSeenAt).getTime() : 0
+    const device = deviceDoc
+      ? { ...deviceDoc, status: Date.now() - lastSeenMs < offlineAfterMs ? 'ONLINE' as const : 'OFFLINE' as const }
+      : null
 
     // Evaluate monitoring state
     let monitoringState: 'SAFE' | 'DANGER' | 'UNKNOWN' | 'STALE' = 'UNKNOWN'
@@ -330,7 +336,8 @@ export const getLatestReading = async (req: Request, res: Response) => {
 
 export const getContacts = async (req: Request, res: Response) => {
   try {
-    const contacts = await EmergencyContact.find({})
+    const contacts = await EmergencyContact.find({ ownerId: 'owner_1' })
+      .sort({ createdAt: 1 })
       .lean()
 
     return res.json({
@@ -359,23 +366,10 @@ export const upsertContact = async (req: Request, res: Response) => {
     const slot = req.path.replace('/', '').toUpperCase() as 'PRIMARY' | 'SECONDARY'
     const { name, mobileNumber } = req.body
 
-    if (!name || !mobileNumber) {
+    const validationError = validateContactInput(name, mobileNumber)
+    if (validationError) {
       return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Name and mobile number are required',
-        },
-      })
-    }
-
-    // Validate mobile number format (basic E.164 check)
-    const phoneRegex = /^\+[1-9]\d{1,14}$/
-    if (!phoneRegex.test(mobileNumber)) {
-      return res.status(400).json({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: 'Invalid phone number format. Use E.164 format (e.g., +911234567890)',
-        },
+        error: { code: 'VALIDATION_ERROR', message: validationError },
       })
     }
 
@@ -397,15 +391,7 @@ export const upsertContact = async (req: Request, res: Response) => {
       await contact.save()
     }
 
-    return res.json({
-      data: {
-        id: contact._id.toString(),
-        slot: contact.slot,
-        name: contact.name,
-        mobileNumber: contact.mobileNumber,
-        maskedMobile: maskPhoneNumber(contact.mobileNumber),
-      },
-    })
+    return res.json({ data: serializeContact(contact) })
   } catch (error: any) {
     console.error('Error upserting contact:', error)
     return res.status(500).json({
@@ -414,6 +400,86 @@ export const upsertContact = async (req: Request, res: Response) => {
         message: 'Failed to save contact',
       },
     })
+  }
+}
+
+// Adds a contact to the list instead of replacing an existing one.
+export const createContact = async (req: Request, res: Response) => {
+  try {
+    const { name, mobileNumber } = req.body
+
+    const validationError = validateContactInput(name, mobileNumber)
+    if (validationError) {
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: validationError },
+      })
+    }
+
+    const contact = await EmergencyContact.create({
+      ownerId: 'owner_1',
+      name,
+      mobileNumber,
+    })
+
+    return res.status(201).json({ data: serializeContact(contact) })
+  } catch (error: any) {
+    console.error('Error creating contact:', error)
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to save contact',
+      },
+    })
+  }
+}
+
+export const deleteContactById = async (req: Request, res: Response) => {
+  try {
+    if (!/^[a-f\d]{24}$/i.test(req.params.id)) {
+      return res.status(400).json({
+        error: { code: 'VALIDATION_ERROR', message: 'A valid contact ID is required' },
+      })
+    }
+
+    const result = await EmergencyContact.findOneAndDelete({
+      _id: req.params.id,
+      ownerId: 'owner_1',
+    })
+
+    if (!result) {
+      return res.status(404).json({
+        error: { code: 'NOT_FOUND', message: 'Contact not found' },
+      })
+    }
+
+    return res.json({ data: { deleted: true } })
+  } catch (error: any) {
+    console.error('Error deleting contact:', error)
+    return res.status(500).json({
+      error: {
+        code: 'INTERNAL_ERROR',
+        message: 'Failed to delete contact',
+      },
+    })
+  }
+}
+
+function validateContactInput(name: unknown, mobileNumber: unknown): string | null {
+  if (!name || !mobileNumber) return 'Name and mobile number are required'
+  // Basic E.164 check
+  if (!/^\+[1-9]\d{1,14}$/.test(String(mobileNumber))) {
+    return 'Invalid phone number format. Use E.164 format (e.g., +911234567890)'
+  }
+  return null
+}
+
+function serializeContact(contact: any) {
+  return {
+    id: contact._id.toString(),
+    slot: contact.slot,
+    name: contact.name,
+    mobileNumber: contact.mobileNumber,
+    maskedMobile: maskPhoneNumber(contact.mobileNumber),
   }
 }
 
@@ -786,7 +852,7 @@ async function sendPushToLatestDevice(
   body: string
   data: Record<string, string>
   },
-  contact: { _id: { toString(): string }; name: string; slot: 'PRIMARY' | 'SECONDARY' }
+  contact: { _id: { toString(): string }; name: string; slot?: 'PRIMARY' | 'SECONDARY' }
 ): Promise<{ total: number; accepted: number; failed: number }> {
   const contactId = contact._id.toString()
   console.info('[Push] Looking up latest registered device token for contact', { contactId })
@@ -801,7 +867,7 @@ async function sendPushToLatestDevice(
     const attempt = {
       ownerId: 'owner_1',
       ...(notification.alertId ? { alertId: notification.alertId } : {}),
-      recipientType: contact.slot,
+      recipientType: contact.slot || 'PRIMARY',
       recipientName: contact.name,
       maskedRecipient: maskedToken,
       channel: 'PUSH' as const,

@@ -2,7 +2,9 @@ import mongoose, { Document, Schema } from 'mongoose'
 
 export type EmergencyContactDocument = Document & {
   ownerId: string
-  slot: 'PRIMARY' | 'SECONDARY'
+  // Legacy fixed-slot label. Only set for contacts created through the old
+  // PUT /contacts/primary|secondary routes (mobile app); new contacts have none.
+  slot?: 'PRIMARY' | 'SECONDARY'
   name: string
   mobileNumber: string
   createdAt: Date
@@ -18,7 +20,6 @@ const EmergencyContactSchema = new Schema(
     slot: {
       type: String,
       enum: ['PRIMARY', 'SECONDARY'],
-      required: true,
     },
     name: {
       type: String,
@@ -31,8 +32,5 @@ const EmergencyContactSchema = new Schema(
   },
   { timestamps: true }
 )
-
-// Unique compound index on ownerId + slot
-EmergencyContactSchema.index({ ownerId: 1, slot: 1 }, { unique: true })
 
 export default mongoose.model<EmergencyContactDocument>('EmergencyContact', EmergencyContactSchema)
